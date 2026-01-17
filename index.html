@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>도박 예방 교육용 달팽이 레이싱</title>
+    <style>
+        body { background-color: #1a1a1a; color: white; font-family: 'Malgun Gothic', sans-serif; text-align: center; margin: 0; }
+        #header { background: #2d2d2d; padding: 20px; border-bottom: 2px solid #444; display: flex; justify-content: space-around; align-items: center; }
+        canvas { background: #222; margin: 20px auto; display: block; border: 2px solid #444; }
+        #controls { background: #2d2d2d; padding: 20px; margin: 10px; border-radius: 10px; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; background: #27ae60; color: white; border: none; border-radius: 5px; }
+        button:disabled { background: #555; }
+        input { padding: 8px; width: 100px; text-align: center; }
+        .history { width: 80%; margin: 20px auto; border-collapse: collapse; }
+        .history th, .history td { border: 1px solid #444; padding: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <h2 id="roundDisplay">ROUND 1</h2>
+    <h2 id="balanceDisplay">잔액: 100,000 P</h2>
+</div>
+
+<canvas id="raceCanvas" width="800" height="300"></canvas>
+
+<div id="controls">
+    <div>
+        <input type="radio" name="snail" value="0" checked> 1번 🐌
+        <input type="radio" name="snail" value="1"> 2번 🐌
+        <input type="radio" name="snail" value="2"> 3번 🐌
+    </div>
+    <div style="margin-top:15px;">
+        베팅금: <input type="number" id="betInput" value="10000">
+        <button id="startBtn" onclick="startRace()">경기 시작</button>
+    </div>
+</div>
+
+<table class="history">
+    <thead>
+        <tr><th>회차</th><th>선택</th><th>결과</th><th>수익</th></tr>
+    </thead>
+    <tbody id="historyBody"></tbody>
+</table>
+
+<script>
+    let balance = 100000;
+    let round = 1;
+    const canvas = document.getElementById('raceCanvas');
+    const ctx = canvas.getContext('2d');
+    const colors = ["#ff5e57", "#48dbfb", "#1dd1a1"];
+    let snails = [60, 60, 60];
+    let isRacing = false;
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 결승선
+        ctx.fillStyle = "#ff4d4d";
+        ctx.fillRect(720, 0, 20, canvas.height);
+        
+        // 달팽이 그리기
+        for (let i = 0; i < 3; i++) {
+            let y = 50 + i * 90;
+            ctx.fillStyle = colors[i];
+            ctx.beginPath();
+            ctx.arc(snails[i], y + 25, 20, 0, Math.PI * 2); // 달팽이 집
+            ctx.fill();
+            ctx.fillStyle = "#f0d0b0";
+            ctx.fillRect(snails[i], y + 35, 30, 10); // 몸통
+            ctx.fillStyle = "white";
+            ctx.fillText((i+1) + "번", snails[i] - 10, y + 25);
+        }
+    }
+
+    async function startRace() {
+        if (isRacing) return;
+        const bet = parseInt(document.getElementById('betInput').value);
+        
+        if (balance <= 0) {
+            alert("파산 상태입니다! 더 이상 베팅할 수 없습니다.\n도박의 끝은 항상 이렇습니다.");
+            return;
+        }
+        if (bet > balance) {
+            alert("잔액이 부족합니다.");
+            return;
+        }
+
+        balance -= bet;
+        updateUI();
+        isRacing = true;
+        document.getElementById('startBtn').disabled = true;
+        snails = [60, 60, 60];
+
+        let winner = null;
+        while (!winner) {
+            for (let i = 0; i < 3; i++) {
+                snails[i] += Math.random() * 8 + 2;
+                if (snails[i] >= 720) {
+                    winner = i;
+                    break;
+                }
+            }
+            draw();
+            await new Promise(r => setTimeout(r, 40));
+        }
+
+        finishGame(winner, bet);
+    }
+
+    function finishGame(winner, bet) {
+        const selectedSnail = parseInt(document.querySelector('input[name="snail"]:checked').value);
+        let profit = -bet;
+        let resultText = "낙첨";
+
+        if (selectedSnail === winner) {
+            let payout = Math.floor(bet * 2.8);
+            balance += payout;
+            profit = payout - bet;
+            resultText = "당첨";
+            alert(`${winner+1}번 달팽이 승리! ${payout.toLocaleString()}P 획득!`);
+        } else {
+            alert(`${winner+1}번 달팽이 승리! 아쉽게 낙첨되었습니다.`);
+        }
+
+        const row = `<tr><td>${round}</td><td>${selectedSnail+1}번</td><td>${winner+1}번</td><td>${profit.toLocaleString()}</td></tr>`;
+        document.getElementById('historyBody').innerHTML = row + document.getElementById('historyBody').innerHTML;
+        
+        round++;
+        isRacing = false;
+        document.getElementById('startBtn').disabled = false;
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('balanceDisplay').innerText = `잔액: ${balance.toLocaleString()} P`;
+        document.getElementById('roundDisplay').innerText = `ROUND ${round}`;
+    }
+
+    draw();
+</script>
+</body>
+</html>
